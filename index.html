@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Loop AI — Revenue Architecture</title>
+<style>
+  :root {
+    --bg: #0d1117; --card: #161b22; --border: #21262d; --border-light: #30363d;
+    --text: #c9d1d9; --text-dim: #8b949e; --text-bright: #f0f6fc; --text-muted: #484f58;
+    --orange: #f97316; --red: #f85149; --green: #3fb950; --yellow: #d29922;
+    --blue: #58a6ff; --purple: #bc8cff; --cyan: #39d2c0;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: var(--bg); color: var(--text); font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+
+  .header { padding: 40px 64px 24px; border-bottom: 1px solid var(--border); }
+  .header h1 { font-size: 32px; font-weight: 800; color: var(--text-bright); letter-spacing: -1px; margin-bottom: 4px; }
+  .header h1 span { color: var(--orange); }
+  .header .meta { font-size: 13px; color: var(--text-dim); }
+
+  .container { max-width: 1560px; margin: 0 auto; padding: 0 64px; }
+  .section-gap { height: 56px; }
+  .section-gap-sm { height: 32px; }
+  .divider { border-top: 1px solid var(--border); margin: 56px 0; }
+
+  .section-header { display: flex; align-items: center; gap: 12px; margin-bottom: 28px; }
+  .section-header .badge { padding: 4px 14px; border-radius: 6px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; }
+  .badge-pre { background: #1a2d4d; color: var(--blue); border: 1px solid #1f6feb44; }
+  .badge-post { background: #1a3a2a; color: var(--green); border: 1px solid #3fb95044; }
+  .badge-data { background: #2a1a3a; color: var(--purple); border: 1px solid #bc8cff44; }
+  .section-header h2 { font-size: 20px; font-weight: 700; color: var(--text-bright); }
+  .section-header .section-sub { font-size: 13px; color: var(--text-dim); margin-left: auto; }
+
+  /* ============================================================
+     HORIZONTAL FUNNEL — CHEVRON DESIGN
+     ============================================================ */
+  .funnel-wrapper {
+    background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+    padding: 48px 40px 40px; margin-top: 40px;
+  }
+  .funnel-title-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 36px; }
+  .funnel-title-row h2 { font-size: 18px; font-weight: 700; color: var(--text-bright); }
+  .funnel-title-row .funnel-meta { font-size: 12px; color: var(--text-dim); font-family: 'SF Mono', 'Fira Code', monospace; }
+
+  .half-labels { display: flex; margin-bottom: 8px; }
+  .half-lbl { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 2.5px; }
+  .half-lbl.pre { color: var(--blue); flex: 1; }
+  .half-lbl.post { color: var(--green); flex: 1; text-align: right; }
+
+  /* Chevron funnel */
+  .funnel { display: flex; align-items: stretch; gap: 0; position: relative; }
+  .funnel-center { width: 4px; min-width: 4px; background: var(--orange); border-radius: 2px; box-shadow: 0 0 16px #f9731644; z-index: 2; }
+  .funnel-half { display: flex; flex: 1; gap: 2px; }
+
+  .stage {
+    flex: 1; position: relative; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; padding: 24px 8px; min-height: 140px;
+    clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%, 14px 50%);
+    transition: transform 0.15s;
+  }
+  .stage:first-child {
+    clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%, 0 50%);
+    border-radius: 8px 0 0 8px;
+  }
+  .funnel-half.post .stage:last-child {
+    clip-path: polygon(0 0, 100% 0, 100% 50%, 100% 100%, 0 100%, 14px 50%);
+    border-radius: 0 8px 8px 0;
+  }
+  .stage:hover { transform: scale(1.03); z-index: 1; }
+
+  /* Pre-sales blues */
+  .stage.s1 { background: #111d2e; }
+  .stage.s2 { background: #132540; }
+  .stage.s3 { background: #162d52; }
+  .stage.s4 { background: #193564; }
+  .stage.s5 { background: #1c3d76; }
+  /* Post-sales greens */
+  .stage.s6 { background: #112e1e; }
+  .stage.s7 { background: #143824; }
+  .stage.s8 { background: #17422a; }
+  .stage.s9 { background: #1a4c30; }
+  .stage.s10 { background: #1d5636; }
+
+  .stage .stage-name { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.2px; margin-bottom: 8px; text-align: center; line-height: 1.3; }
+  .stage.pre-s .stage-name { color: var(--blue); }
+  .stage.post-s .stage-name { color: var(--green); }
+  .stage .stage-metric { font-size: 24px; font-weight: 800; color: var(--text-bright); line-height: 1; margin-bottom: 4px; }
+  .stage .stage-label { font-size: 10px; color: var(--text-dim); text-align: center; line-height: 1.3; }
+  .stage .health { position: absolute; top: 8px; right: 20px; width: 8px; height: 8px; border-radius: 50%; }
+  .health.red { background: var(--red); box-shadow: 0 0 6px #f8514966; }
+  .health.yellow { background: var(--yellow); box-shadow: 0 0 6px #d2992266; }
+  .health.green { background: var(--green); box-shadow: 0 0 6px #3fb95066; }
+
+  /* Leak indicators below funnel */
+  .leak-row { display: flex; gap: 12px; margin-top: 16px; }
+  .leak-pill {
+    display: flex; align-items: center; gap: 8px; background: #1a1015; border: 1px solid #f8514933;
+    border-radius: 8px; padding: 8px 14px; flex: 1;
+  }
+  .leak-pill .lp-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--red); flex-shrink: 0; }
+  .leak-pill.lp-dq .lp-dot { background: var(--yellow); }
+  .leak-pill.lp-dq { border-color: #d2992233; background: #1a1810; }
+  .leak-pill .lp-name { font-size: 11px; color: var(--text-dim); }
+  .leak-pill .lp-val { font-size: 14px; font-weight: 800; color: var(--red); margin-left: auto; }
+  .leak-pill.lp-dq .lp-val { color: var(--yellow); }
+  .leak-pill .lp-pct { font-size: 10px; color: var(--text-muted); margin-left: 4px; }
+
+  /* Conversion row */
+  .conv-row { display: flex; align-items: center; gap: 0; margin-top: 16px; padding: 0 4px; }
+  .conv-item { flex: 1; text-align: center; }
+  .conv-item .conv-rate { font-size: 12px; font-weight: 700; color: var(--orange); }
+  .conv-item .conv-rate.g { color: var(--green); }
+  .conv-item .conv-rate.r { color: var(--red); }
+  .conv-item .conv-desc { font-size: 9px; color: var(--text-muted); margin-top: 1px; }
+  .conv-center { width: 4px; min-width: 4px; }
+
+  /* Team row */
+  .team-row { display: flex; gap: 2px; margin-top: 20px; }
+  .team-block { height: 28px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; letter-spacing: 0.5px; color: var(--text-bright); }
+  .team-sdr { background: #1a2d4d; border: 1px solid #1f6feb33; flex: 2; }
+  .team-ae { background: #3b2a1a; border: 1px solid #f9731633; flex: 3; }
+  .team-cs { background: #1a3a2a; border: 1px solid #3fb95033; flex: 3; }
+  .team-am { background: #2a1a3a; border: 1px solid #bc8cff33; flex: 2; }
+  .team-gap { width: 4px; min-width: 4px; }
+
+  /* SF stage mapping */
+  .sf-stage-row { display: flex; gap: 0; margin-top: 12px; padding: 0 4px; }
+  .sf-stage-item { flex: 1; text-align: center; }
+  .sf-stage-item .sf-label { font-size: 9px; color: var(--text-muted); font-family: 'SF Mono', 'Fira Code', monospace; }
+  .sf-center { width: 4px; min-width: 4px; }
+
+  /* ============================================================
+     PHASE CARDS
+     ============================================================ */
+  .phase-columns { display: grid; gap: 16px; }
+  .phase-columns.five { grid-template-columns: repeat(5, 1fr); }
+
+  .phase-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; transition: border-color 0.2s; }
+  .phase-card:hover { border-color: var(--border-light); }
+  .phase-card .card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  .phase-card .phase-name { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
+  .phase-card .phase-name.blue { color: var(--blue); }
+  .phase-card .phase-name.green { color: var(--green); }
+  .health-tag { font-size: 9px; font-weight: 700; padding: 2px 8px; border-radius: 4px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .health-tag.red { background: #f8514922; color: var(--red); }
+  .health-tag.yellow { background: #d2992222; color: var(--yellow); }
+  .health-tag.green { background: #3fb95022; color: var(--green); }
+  .phase-card h4 { font-size: 15px; font-weight: 700; color: var(--text-bright); margin-bottom: 14px; }
+
+  .m-row { display: flex; justify-content: space-between; align-items: baseline; padding: 5px 0; border-bottom: 1px solid #21262d44; }
+  .m-row:last-of-type { border-bottom: none; }
+  .m-row .m-label { font-size: 11px; color: var(--text-dim); }
+  .m-row .m-val { font-size: 12px; font-weight: 600; color: var(--text); text-align: right; }
+  .m-val.red { color: var(--red); }
+  .m-val.green { color: var(--green); }
+  .m-val.yellow { color: var(--yellow); }
+  .m-val.orange { color: var(--orange); }
+
+  .data-section { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--border); }
+  .ds-title { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
+  .ds-title.blue { color: var(--blue); }
+  .ds-title.green { color: var(--green); }
+  .dtag { display: inline-block; border-radius: 4px; padding: 2px 7px; font-size: 9px; font-family: 'SF Mono', 'Fira Code', monospace; margin: 2px 3px 2px 0; border: 1px solid; }
+  .dtag-sf { background: #1a2d4d; color: var(--blue); border-color: #1f6feb33; }
+  .dtag-rev { background: #3b2a1a; color: var(--orange); border-color: #f9731633; }
+  .dtag-sst { background: #2a1a3a; color: var(--purple); border-color: #bc8cff33; }
+  .dtag-zen { background: #1a3a2a; color: var(--green); border-color: #3fb95033; }
+  .dtag-miss { background: #3a1a1a; color: var(--red); border-color: #f8514933; }
+
+  /* Questions */
+  .q-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+  .q-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 18px 20px; display: flex; gap: 14px; align-items: flex-start; }
+  .q-num { min-width: 28px; height: 28px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; }
+  .q-num.blue { background: #1a2d4d; color: var(--blue); }
+  .q-num.green { background: #1a3a2a; color: var(--green); }
+  .q-body { flex: 1; }
+  .q-phase-tag { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 5px; }
+  .q-phase-tag.blue { color: var(--blue); }
+  .q-phase-tag.green { color: var(--green); }
+  .q-text { font-size: 13px; color: var(--text-bright); font-weight: 500; line-height: 1.45; margin-bottom: 6px; }
+  .q-source { font-size: 11px; color: var(--text-dim); line-height: 1.4; }
+
+  /* Data Mapping Table */
+  .map-table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 12px; overflow: hidden; border: 1px solid var(--border); }
+  .map-table th { text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: 1.5px; color: var(--text-dim); padding: 14px 20px; border-bottom: 2px solid var(--border); font-weight: 600; background: #0d1117; }
+  .map-table td { padding: 12px 20px; border-bottom: 1px solid var(--border); font-size: 12px; vertical-align: top; }
+  .map-table tr:last-child td { border-bottom: none; }
+  .map-table tr:hover td { background: #1c2128; }
+  .map-table .col-phase { font-weight: 700; color: var(--text-bright); white-space: nowrap; }
+  .map-table .col-field { font-family: 'SF Mono', 'Fira Code', monospace; font-size: 11px; color: var(--text-dim); }
+  .map-table .col-gap { color: var(--red); font-style: italic; }
+  .group-pre td { border-left: 3px solid var(--blue); }
+  .group-post td { border-left: 3px solid var(--green); }
+
+  .footer { padding: 32px 64px; border-top: 1px solid var(--border); font-size: 11px; color: var(--text-muted); text-align: center; margin-top: 64px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="container">
+    <h1>Loop <span>AI</span> Revenue Architecture</h1>
+    <div class="meta">FY2026 YTD through May &middot; Pre-Sales &amp; Post-Sales Funnel &middot; Data from Loop Revenue Dashboard v2</div>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- ============================================================
+       HORIZONTAL CHEVRON FUNNEL
+       ============================================================ -->
+  <div class="funnel-wrapper">
+    <div class="funnel-title-row">
+      <h2>Horizontal Revenue Funnel</h2>
+      <span class="funnel-meta">1,465 total opps &middot; 179 closed won &middot; $2.55M YTD &middot; $18.78M target</span>
+    </div>
+
+    <div class="half-labels">
+      <span class="half-lbl pre">Pre-Sales</span>
+      <span class="half-lbl post">Post-Sales</span>
+    </div>
+
+    <div class="funnel">
+      <!-- PRE-SALES: 5 chevrons matching SF stages -->
+      <div class="funnel-half pre">
+        <div class="stage pre-s s1">
+          <span class="health red"></span>
+          <div class="stage-name">New -<br>Meeting Set</div>
+          <div class="stage-metric">337</div>
+          <div class="stage-label">23.0% &middot; $5.34M</div>
+        </div>
+        <div class="stage pre-s s2">
+          <span class="health red"></span>
+          <div class="stage-name">Demo</div>
+          <div class="stage-metric">359</div>
+          <div class="stage-label">24.5% &middot; $18.12M</div>
+        </div>
+        <div class="stage pre-s s3">
+          <span class="health yellow"></span>
+          <div class="stage-name">Pilot /<br>Business Case</div>
+          <div class="stage-metric">29</div>
+          <div class="stage-label">2.0% &middot; $1.57M</div>
+        </div>
+        <div class="stage pre-s s4">
+          <span class="health yellow"></span>
+          <div class="stage-name">Proposal</div>
+          <div class="stage-metric">19</div>
+          <div class="stage-label">1.3% &middot; $750K</div>
+        </div>
+        <div class="stage pre-s s5">
+          <span class="health red"></span>
+          <div class="stage-name">Closed Won</div>
+          <div class="stage-metric">179</div>
+          <div class="stage-label">12.2% &middot; $2.55M</div>
+        </div>
+      </div>
+
+      <div class="funnel-center"></div>
+
+      <!-- POST-SALES: 5 chevrons -->
+      <div class="funnel-half post">
+        <div class="stage post-s s6">
+          <span class="health yellow"></span>
+          <div class="stage-name">Onboarding</div>
+          <div class="stage-metric">80%</div>
+          <div class="stage-label">stores live = access</div>
+        </div>
+        <div class="stage post-s s7">
+          <span class="health green"></span>
+          <div class="stage-name">Adoption</div>
+          <div class="stage-metric">3.3</div>
+          <div class="stage-label">avg products / deal</div>
+        </div>
+        <div class="stage post-s s8">
+          <span class="health green"></span>
+          <div class="stage-name">Value<br>Delivery</div>
+          <div class="stage-metric">70%</div>
+          <div class="stage-label">core product attach</div>
+        </div>
+        <div class="stage post-s s9">
+          <span class="health green"></span>
+          <div class="stage-name">Expansion</div>
+          <div class="stage-metric">$751K</div>
+          <div class="stage-label">expansion ARR YTD</div>
+        </div>
+        <div class="stage post-s s10">
+          <span class="health red"></span>
+          <div class="stage-name">Advocacy</div>
+          <div class="stage-metric">5</div>
+          <div class="stage-label">referral opps YTD</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Funnel Leaks -->
+    <div class="leak-row">
+      <div class="leak-pill">
+        <div class="lp-dot"></div>
+        <span class="lp-name">No Show</span>
+        <span class="lp-val">218</span><span class="lp-pct">14.9%</span>
+      </div>
+      <div class="leak-pill">
+        <div class="lp-dot"></div>
+        <span class="lp-name">Closed Lost</span>
+        <span class="lp-val">283</span><span class="lp-pct">19.3%</span>
+      </div>
+      <div class="leak-pill lp-dq">
+        <div class="lp-dot"></div>
+        <span class="lp-name">Disqualified</span>
+        <span class="lp-val">41</span><span class="lp-pct">2.8%</span>
+      </div>
+      <div class="leak-pill" style="border-color:#21262d;background:var(--card);">
+        <div class="lp-dot" style="background:var(--text-muted);"></div>
+        <span class="lp-name">Sent: 0 &middot; Contract Signed: 0</span>
+        <span class="lp-val" style="color:var(--text-muted);">unused</span>
+      </div>
+    </div>
+
+    <!-- Conversion rates -->
+    <div class="conv-row">
+      <div class="conv-item"><span class="conv-rate r">39.3%</span><div class="conv-desc">no-show rate</div></div>
+      <div class="conv-item"><span class="conv-rate">40.0%</span><div class="conv-desc">reached Demo</div></div>
+      <div class="conv-item"><span class="conv-rate r">2.0%</span><div class="conv-desc">reached mid-stage</div></div>
+      <div class="conv-item"><span class="conv-rate">38.7%</span><div class="conv-desc">win rate (closed)</div></div>
+      <div class="conv-center"></div>
+      <div class="conv-item"><span class="conv-rate g">V1 live</span><div class="conv-desc">self-serve portal</div></div>
+      <div class="conv-item"><span class="conv-rate g">3.3</span><div class="conv-desc">products / deal</div></div>
+      <div class="conv-item"><span class="conv-rate g">95.0%</span><div class="conv-desc">expansion win rate</div></div>
+      <div class="conv-item"><span class="conv-rate g">44.2%</span><div class="conv-desc">exp. attainment</div></div>
+      <div class="conv-item"><span class="conv-rate r">0.3%</span><div class="conv-desc">referral rate</div></div>
+    </div>
+
+    <!-- Team ownership -->
+    <div class="team-row">
+      <div class="team-block team-sdr">SDR (10 ramped + 2 ramping)</div>
+      <div class="team-block team-ae">AE (13 reps &middot; $14.5M combined quota &middot; 17% YTD attainment)</div>
+      <div class="team-gap"></div>
+      <div class="team-block team-cs">CS / Onboarding (Self-Serve Portal + White Glove)</div>
+      <div class="team-block team-am">AM / AE Expansion ($751K closed)</div>
+    </div>
+
+    <!-- SF Stage mapping -->
+    <div class="sf-stage-row">
+      <div class="sf-stage-item"><span class="sf-label">New - Meeting Set</span></div>
+      <div class="sf-stage-item"><span class="sf-label">Demo &middot; Sent</span></div>
+      <div class="sf-stage-item"><span class="sf-label">Pilot &middot; Business Case</span></div>
+      <div class="sf-stage-item"><span class="sf-label">Proposal</span></div>
+      <div class="sf-stage-item"><span class="sf-label">Closed Won</span></div>
+      <div class="sf-center"></div>
+      <div class="sf-stage-item"><span class="sf-label">Contract Signed &rarr; Access</span></div>
+      <div class="sf-stage-item"><span class="sf-label">Product activation</span></div>
+      <div class="sf-stage-item"><span class="sf-label">Usage &amp; ROI</span></div>
+      <div class="sf-stage-item"><span class="sf-label">Expansion opp</span></div>
+      <div class="sf-stage-item"><span class="sf-label">Referral / Partner</span></div>
+    </div>
+  </div>
+
+  <div class="section-gap"></div>
+
+  <!-- ============================================================
+       PRE-SALES DETAIL CARDS
+       ============================================================ -->
+  <div class="section-header">
+    <span class="badge badge-pre">Pre-Sales</span>
+    <h2>Acquisition Funnel — Phase Detail</h2>
+    <span class="section-sub">1,465 opps &rarr; 179 won &middot; 38.7% win rate &middot; 542 leaked (37.0%)</span>
+  </div>
+
+  <div class="phase-columns five">
+    <!-- 1. NEW - MEETING SET -->
+    <div class="phase-card">
+      <div class="card-top">
+        <span class="phase-name blue">1 &middot; New - Meeting Set</span>
+        <span class="health-tag red">At Risk</span>
+      </div>
+      <h4>Prospecting &amp;<br>Meeting Setting</h4>
+      <div class="m-row"><span class="m-label">At this stage</span><span class="m-val">337 (23.0%)</span></div>
+      <div class="m-row"><span class="m-label">Stage ACV</span><span class="m-val">$5.34M</span></div>
+      <div class="m-row"><span class="m-label">Weighted (10%)</span><span class="m-val">$534K</span></div>
+      <div class="m-row"><span class="m-label">No-show rate</span><span class="m-val red">39.3% (218)</span></div>
+      <div class="m-row"><span class="m-label">SDR-sourced opps</span><span class="m-val">1,060 (72%)</span></div>
+      <div class="m-row"><span class="m-label">Self-sourced (AE)</span><span class="m-val">223 (15%)</span></div>
+      <div class="m-row"><span class="m-label">Ramped SDRs</span><span class="m-val">10</span></div>
+      <div class="m-row"><span class="m-label">Avg deal at stage</span><span class="m-val">$16K</span></div>
+      <div class="data-section">
+        <div class="ds-title blue">Data Sources</div>
+        <span class="dtag dtag-sf">SF: Stage = 'New - Meeting Set'</span>
+        <span class="dtag dtag-sf">SF: Opportunity.Lead_Source</span>
+        <span class="dtag dtag-sf">SF: Opportunity.Created_By</span>
+        <span class="dtag dtag-rev">Rev: Top of Funnel</span>
+        <span class="dtag dtag-rev">Rev: SDR Performance</span>
+        <span class="dtag dtag-rev">Rev: By Lead Source</span>
+      </div>
+    </div>
+
+    <!-- 2. DEMO -->
+    <div class="phase-card">
+      <div class="card-top">
+        <span class="phase-name blue">2 &middot; Demo</span>
+        <span class="health-tag red">At Risk</span>
+      </div>
+      <h4>Discovery &amp;<br>Qualification</h4>
+      <div class="m-row"><span class="m-label">At this stage</span><span class="m-val">359 (24.5%)</span></div>
+      <div class="m-row"><span class="m-label">Stage ACV</span><span class="m-val red">$18.12M</span></div>
+      <div class="m-row"><span class="m-label">Weighted (10%)</span><span class="m-val">$1.81M</span></div>
+      <div class="m-row"><span class="m-label">At Sent stage</span><span class="m-val" style="color:var(--text-muted);">0 (unused)</span></div>
+      <div class="m-row"><span class="m-label">Avg deal at stage</span><span class="m-val">$50K</span></div>
+      <div class="m-row"><span class="m-label">Disqualified</span><span class="m-val yellow">41 (2.8%)</span></div>
+      <div class="m-row"><span class="m-label">Early-stage share</span><span class="m-val red">96% of pipe</span></div>
+      <div class="m-row"><span class="m-label">Key issue</span><span class="m-val red">Stalled pipeline</span></div>
+      <div class="data-section">
+        <div class="ds-title blue">Data Sources</div>
+        <span class="dtag dtag-sf">SF: Stage = 'Demo'</span>
+        <span class="dtag dtag-sf">SF: Stage = 'Sent'</span>
+        <span class="dtag dtag-sf">SF: OpportunityHistory</span>
+        <span class="dtag dtag-rev">Rev: Pipeline by Stage</span>
+        <span class="dtag dtag-rev">Rev: Stage Distribution</span>
+        <span class="dtag dtag-miss">MISSING: Days-in-stage</span>
+      </div>
+    </div>
+
+    <!-- 3. PILOT / BUSINESS CASE -->
+    <div class="phase-card">
+      <div class="card-top">
+        <span class="phase-name blue">3 &middot; Pilot / Biz Case</span>
+        <span class="health-tag yellow">Needs Work</span>
+      </div>
+      <h4>Evaluation &amp;<br>ROI Justification</h4>
+      <div class="m-row"><span class="m-label">At Pilot</span><span class="m-val yellow">4 (0.3%)</span></div>
+      <div class="m-row"><span class="m-label">Pilot ACV</span><span class="m-val">$135K</span></div>
+      <div class="m-row"><span class="m-label">At Business Case</span><span class="m-val">25 (1.7%)</span></div>
+      <div class="m-row"><span class="m-label">Biz Case ACV</span><span class="m-val">$1.43M</span></div>
+      <div class="m-row"><span class="m-label">Combined (mid-stage)</span><span class="m-val">29 &middot; $1.57M</span></div>
+      <div class="m-row"><span class="m-label">Weighted (30%)</span><span class="m-val">$468K</span></div>
+      <div class="m-row"><span class="m-label">Pipe 90+ days old</span><span class="m-val red">43.6% ($11.23M)</span></div>
+      <div class="data-section">
+        <div class="ds-title blue">Data Sources</div>
+        <span class="dtag dtag-sf">SF: Stage = 'Pilot'</span>
+        <span class="dtag dtag-sf">SF: Stage = 'Business Case'</span>
+        <span class="dtag dtag-rev">Rev: Pipeline Aging</span>
+        <span class="dtag dtag-rev">Rev: Pipeline by Segment</span>
+        <span class="dtag dtag-miss">MISSING: Win/loss reasons</span>
+      </div>
+    </div>
+
+    <!-- 4. PROPOSAL -->
+    <div class="phase-card">
+      <div class="card-top">
+        <span class="phase-name blue">4 &middot; Proposal</span>
+        <span class="health-tag yellow">Needs Work</span>
+      </div>
+      <h4>Pricing &amp;<br>Contract Negotiation</h4>
+      <div class="m-row"><span class="m-label">At Proposal</span><span class="m-val">19 (1.3%)</span></div>
+      <div class="m-row"><span class="m-label">Proposal ACV</span><span class="m-val">$750K</span></div>
+      <div class="m-row"><span class="m-label">Weighted (60%)</span><span class="m-val">$450K</span></div>
+      <div class="m-row"><span class="m-label">At Contract Signed</span><span class="m-val" style="color:var(--text-muted);">0 (pass-through)</span></div>
+      <div class="m-row"><span class="m-label">Avg sales cycle</span><span class="m-val green">17 days</span></div>
+      <div class="m-row"><span class="m-label">Pipeline coverage</span><span class="m-val red">1.69x (need 3-4x)</span></div>
+      <div class="m-row"><span class="m-label">Avg deal at stage</span><span class="m-val">$39K</span></div>
+      <div class="data-section">
+        <div class="ds-title blue">Data Sources</div>
+        <span class="dtag dtag-sf">SF: Stage = 'Proposal'</span>
+        <span class="dtag dtag-sf">SF: Stage = 'Contract Signed'</span>
+        <span class="dtag dtag-rev">Rev: Forecast Category</span>
+        <span class="dtag dtag-rev">Rev: RevOps (Pipe Coverage)</span>
+      </div>
+    </div>
+
+    <!-- 5. CLOSED WON -->
+    <div class="phase-card" style="border-color: #f9731644;">
+      <div class="card-top">
+        <span class="phase-name blue">5 &middot; Closed Won</span>
+        <span class="health-tag red">At Risk</span>
+      </div>
+      <h4>Revenue<br>Conversion</h4>
+      <div class="m-row"><span class="m-label">Closed Won</span><span class="m-val green">179 (12.2%)</span></div>
+      <div class="m-row"><span class="m-label">Closed Lost</span><span class="m-val red">283 (19.3%)</span></div>
+      <div class="m-row"><span class="m-label">Win rate (closed)</span><span class="m-val">38.7%</span></div>
+      <div class="m-row"><span class="m-label">YTD closed won</span><span class="m-val orange">$2.55M</span></div>
+      <div class="m-row"><span class="m-label">NB ARR</span><span class="m-val red">$1.80M / $17.08M (10.5%)</span></div>
+      <div class="m-row"><span class="m-label">Avg deal size</span><span class="m-val">$14K</span></div>
+      <div class="m-row"><span class="m-label">Deals won</span><span class="m-val">179</span></div>
+      <div class="data-section">
+        <div class="ds-title blue">Data Sources</div>
+        <span class="dtag dtag-sf">SF: Stage = 'Closed Won'</span>
+        <span class="dtag dtag-sf">SF: Stage = 'Closed Lost'</span>
+        <span class="dtag dtag-rev">Rev: RevOps Overview</span>
+        <span class="dtag dtag-rev">Rev: AE Scorecard</span>
+        <span class="dtag dtag-zen">Zenskar: Contract activation</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Supporting tables -->
+  <div class="section-gap-sm"></div>
+  <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+    <!-- Unit Economics -->
+    <div class="phase-card">
+      <div class="card-top">
+        <span class="phase-name blue">Unit Economics</span>
+        <span class="health-tag yellow">Below Target</span>
+      </div>
+      <h4>ARPL, Avg Deal Size &amp; Locations per Deal by Segment</h4>
+      <table style="width:100%; font-size:12px; border-collapse:collapse; margin-top:8px;">
+        <thead><tr style="border-bottom:1px solid var(--border);">
+          <th style="text-align:left;padding:6px 0;color:var(--text-dim);font-size:10px;font-weight:600;">METRIC</th>
+          <th style="text-align:right;padding:6px 4px;color:var(--text-dim);font-size:10px;">SMB TGT</th>
+          <th style="text-align:right;padding:6px 4px;color:var(--text-dim);font-size:10px;">SMB ACT</th>
+          <th style="text-align:right;padding:6px 4px;color:var(--text-dim);font-size:10px;">MM TGT</th>
+          <th style="text-align:right;padding:6px 4px;color:var(--text-dim);font-size:10px;">MM ACT</th>
+          <th style="text-align:right;padding:6px 4px;color:var(--text-dim);font-size:10px;">ENT TGT</th>
+          <th style="text-align:right;padding:6px 4px;color:var(--text-dim);font-size:10px;">ENT ACT</th>
+        </tr></thead>
+        <tbody>
+          <tr style="border-bottom:1px solid #21262d44;">
+            <td style="padding:6px 0;">ARPL</td>
+            <td style="text-align:right;padding:6px 4px;color:var(--text-dim);">$2.3K</td>
+            <td style="text-align:right;padding:6px 4px;color:var(--yellow);font-weight:600;">$2.0K</td>
+            <td style="text-align:right;padding:6px 4px;color:var(--text-dim);">$1.6K</td>
+            <td style="text-align:right;padding:6px 4px;font-weight:600;">$1.5K</td>
+            <td style="text-align:right;padding:6px 4px;color:var(--text-dim);">$1.0K</td>
+            <td style="text-align:right;padding:6px 4px;color:var(--red);font-weight:600;">$374</td>
+          </tr>
+          <tr style="border-bottom:1px solid #21262d44;">
+            <td style="padding:6px 0;">ADS</td>
+            <td style="text-align:right;padding:6px 4px;color:var(--text-dim);">$10K</td>
+            <td style="text-align:right;padding:6px 4px;color:var(--red);font-weight:600;">$6.3K</td>
+            <td style="text-align:right;padding:6px 4px;color:var(--text-dim);">$36K</td>
+            <td style="text-align:right;padding:6px 4px;color:var(--green);font-weight:600;">$37K</td>
+            <td style="text-align:right;padding:6px 4px;color:var(--text-dim);">$100K</td>
+            <td style="text-align:right;padding:6px 4px;color:var(--green);font-weight:600;">$105K</td>
+          </tr>
+          <tr>
+            <td style="padding:6px 0;">LPD</td>
+            <td style="text-align:right;padding:6px 4px;color:var(--text-dim);">3.5</td>
+            <td style="text-align:right;padding:6px 4px;font-weight:600;">3.2</td>
+            <td style="text-align:right;padding:6px 4px;color:var(--text-dim);">22.0</td>
+            <td style="text-align:right;padding:6px 4px;color:var(--green);font-weight:600;">25.0</td>
+            <td style="text-align:right;padding:6px 4px;color:var(--text-dim);">100.0</td>
+            <td style="text-align:right;padding:6px 4px;color:var(--green);font-weight:600;">281.0</td>
+          </tr>
+        </tbody>
+      </table>
+      <div style="margin-top:10px;font-size:11px;color:var(--text-dim);">Blended: ARPL $1.4K (tgt $1.6K) &middot; ADS $14K (tgt $25K) &middot; LPD 10.0 (tgt 13.0)</div>
+      <div class="data-section">
+        <div class="ds-title blue">Data Sources</div>
+        <span class="dtag dtag-rev">Rev: Unit Economics</span>
+        <span class="dtag dtag-sf">SF: Amount / Location_Count</span>
+        <span class="dtag dtag-zen">Zenskar: Per-location pricing</span>
+      </div>
+    </div>
+
+    <!-- Pipeline Health -->
+    <div class="phase-card">
+      <div class="card-top">
+        <span class="phase-name blue">Pipeline Health</span>
+        <span class="health-tag red">Critical</span>
+      </div>
+      <h4>Pipeline Aging &amp; Forecast Scenarios</h4>
+      <table style="width:100%; font-size:12px; border-collapse:collapse; margin-top:8px;">
+        <thead><tr style="border-bottom:1px solid var(--border);">
+          <th style="text-align:left;padding:6px 0;color:var(--text-dim);font-size:10px;font-weight:600;">AGING BUCKET</th>
+          <th style="text-align:right;padding:6px 8px;color:var(--text-dim);font-size:10px;">COUNT</th>
+          <th style="text-align:right;padding:6px 8px;color:var(--text-dim);font-size:10px;">ACV</th>
+          <th style="text-align:right;padding:6px 8px;color:var(--text-dim);font-size:10px;">% PIPE</th>
+        </tr></thead>
+        <tbody>
+          <tr style="border-bottom:1px solid #21262d44;"><td style="padding:5px 0;">0-30 days</td><td style="text-align:right;padding:5px 8px;">283</td><td style="text-align:right;padding:5px 8px;">$4.71M</td><td style="text-align:right;padding:5px 8px;">18.3%</td></tr>
+          <tr style="border-bottom:1px solid #21262d44;"><td style="padding:5px 0;">31-60 days</td><td style="text-align:right;padding:5px 8px;">177</td><td style="text-align:right;padding:5px 8px;">$7.29M</td><td style="text-align:right;padding:5px 8px;">28.3%</td></tr>
+          <tr style="border-bottom:1px solid #21262d44;"><td style="padding:5px 0;">61-90 days</td><td style="text-align:right;padding:5px 8px;">116</td><td style="text-align:right;padding:5px 8px;">$2.54M</td><td style="text-align:right;padding:5px 8px;">9.9%</td></tr>
+          <tr><td style="padding:5px 0;font-weight:600;">90+ days</td><td style="text-align:right;padding:5px 8px;color:var(--red);font-weight:700;">168</td><td style="text-align:right;padding:5px 8px;color:var(--red);font-weight:700;">$11.23M</td><td style="text-align:right;padding:5px 8px;color:var(--red);font-weight:700;">43.6%</td></tr>
+        </tbody>
+      </table>
+      <div style="height:16px;"></div>
+      <table style="width:100%; font-size:12px; border-collapse:collapse;">
+        <thead><tr style="border-bottom:1px solid var(--border);">
+          <th style="text-align:left;padding:6px 0;color:var(--text-dim);font-size:10px;font-weight:600;">SCENARIO</th>
+          <th style="text-align:right;padding:6px 8px;color:var(--text-dim);font-size:10px;">PROJECTED</th>
+          <th style="text-align:right;padding:6px 8px;color:var(--text-dim);font-size:10px;">VS TARGET</th>
+          <th style="text-align:right;padding:6px 8px;color:var(--text-dim);font-size:10px;">ATTAINMENT</th>
+        </tr></thead>
+        <tbody>
+          <tr style="border-bottom:1px solid #21262d44;"><td style="padding:5px 0;">Conservative (0.85x)</td><td style="text-align:right;padding:5px 8px;">$6.52M</td><td style="text-align:right;padding:5px 8px;color:var(--red);">-$12.26M</td><td style="text-align:right;padding:5px 8px;color:var(--red);">34.7%</td></tr>
+          <tr style="border-bottom:1px solid #21262d44;"><td style="padding:5px 0;font-weight:600;">Base</td><td style="text-align:right;padding:5px 8px;font-weight:600;">$7.67M</td><td style="text-align:right;padding:5px 8px;color:var(--red);font-weight:600;">-$11.11M</td><td style="text-align:right;padding:5px 8px;color:var(--red);font-weight:600;">40.9%</td></tr>
+          <tr><td style="padding:5px 0;">Optimistic (1.15x)</td><td style="text-align:right;padding:5px 8px;">$8.82M</td><td style="text-align:right;padding:5px 8px;color:var(--red);">-$9.96M</td><td style="text-align:right;padding:5px 8px;color:var(--red);">47.0%</td></tr>
+        </tbody>
+      </table>
+      <div class="data-section">
+        <div class="ds-title blue">Data Sources</div>
+        <span class="dtag dtag-rev">Rev: Pipeline Aging</span>
+        <span class="dtag dtag-rev">Rev: Forecast Scenario Analysis</span>
+        <span class="dtag dtag-sf">SF: Created_Date, Last_Activity</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <!-- ============================================================
+       POST-SALES DETAIL CARDS
+       ============================================================ -->
+  <div class="section-header">
+    <span class="badge badge-post">Post-Sales</span>
+    <h2>Retention &amp; Expansion Funnel — Phase Detail</h2>
+    <span class="section-sub">179 customers &middot; $751K expansion YTD &middot; 95.0% expansion win rate</span>
+  </div>
+
+  <div class="phase-columns five">
+    <!-- 6. ONBOARDING -->
+    <div class="phase-card">
+      <div class="card-top">
+        <span class="phase-name green">6 &middot; Onboarding</span>
+        <span class="health-tag yellow">Needs Work</span>
+      </div>
+      <h4>Contract Signed<br>&rarr; Access (Go-Live)</h4>
+      <div class="m-row"><span class="m-label">Go-live definition</span><span class="m-val">80% stores live</span></div>
+      <div class="m-row"><span class="m-label">At Contract Signed</span><span class="m-val" style="color:var(--text-muted);">0 (pass-through)</span></div>
+      <div class="m-row"><span class="m-label">Self-serve portal</span><span class="m-val yellow">V1 (Apr 10)</span></div>
+      <div class="m-row"><span class="m-label">White Glove deals</span><span class="m-val">15.1%</span></div>
+      <div class="m-row"><span class="m-label">Avg locs / deal</span><span class="m-val">10.0</span></div>
+      <div class="m-row"><span class="m-label">Time-to-access</span><span class="m-val yellow">Not tracked</span></div>
+      <div class="data-section">
+        <div class="ds-title green">Data Sources</div>
+        <span class="dtag dtag-sf">SF: Stage = 'Contract Signed'</span>
+        <span class="dtag dtag-sf">SF: Stage = 'Access'</span>
+        <span class="dtag dtag-sst">SST: Location activation</span>
+        <span class="dtag dtag-sst">Portal: Onboarding funnel</span>
+        <span class="dtag dtag-zen">Zenskar: Contract start</span>
+        <span class="dtag dtag-miss">MISSING: Time-to-access</span>
+      </div>
+    </div>
+
+    <!-- 7. ADOPTION -->
+    <div class="phase-card">
+      <div class="card-top">
+        <span class="phase-name green">7 &middot; Adoption</span>
+        <span class="health-tag green">Healthy</span>
+      </div>
+      <h4>Product<br>Activation</h4>
+      <div class="m-row"><span class="m-label">Guard attach</span><span class="m-val green">60.9%</span></div>
+      <div class="m-row"><span class="m-label">Recover attach</span><span class="m-val green">70.4%</span></div>
+      <div class="m-row"><span class="m-label">Base / Insights</span><span class="m-val">44.8%</span></div>
+      <div class="m-row"><span class="m-label">Balance</span><span class="m-val">45.8%</span></div>
+      <div class="m-row"><span class="m-label">Compass</span><span class="m-val red">0.0%</span></div>
+      <div class="m-row"><span class="m-label">Avg products / deal</span><span class="m-val green">3.3</span></div>
+      <div class="data-section">
+        <div class="ds-title green">Data Sources</div>
+        <span class="dtag dtag-sf">SF: Opportunity.Products</span>
+        <span class="dtag dtag-rev">Rev: Product Mix</span>
+        <span class="dtag dtag-sst">SST: Product activation</span>
+        <span class="dtag dtag-zen">Zenskar: SKU billing</span>
+        <span class="dtag dtag-miss">MISSING: Usage telemetry</span>
+      </div>
+    </div>
+
+    <!-- 8. VALUE DELIVERY -->
+    <div class="phase-card">
+      <div class="card-top">
+        <span class="phase-name green">8 &middot; Value Delivery</span>
+        <span class="health-tag green">Healthy</span>
+      </div>
+      <h4>ROI &amp;<br>Retention</h4>
+      <div class="m-row"><span class="m-label">Core attach (Guard+Recover)</span><span class="m-val green">70%</span></div>
+      <div class="m-row"><span class="m-label">ARPL (blended)</span><span class="m-val yellow">$1.4K / $1.6K</span></div>
+      <div class="m-row"><span class="m-label">Ent ARPL</span><span class="m-val red">$374 / $1.0K</span></div>
+      <div class="m-row"><span class="m-label">TruROI / TruROI+</span><span class="m-val">17.9% / 36.3%</span></div>
+      <div class="m-row"><span class="m-label">Re-engage</span><span class="m-val">34.6%</span></div>
+      <div class="m-row"><span class="m-label">Churn rate</span><span class="m-val red">Not tracked</span></div>
+      <div class="data-section">
+        <div class="ds-title green">Data Sources</div>
+        <span class="dtag dtag-rev">Rev: Unit Economics</span>
+        <span class="dtag dtag-rev">Rev: Product Mix</span>
+        <span class="dtag dtag-zen">Zenskar: MRR, line items</span>
+        <span class="dtag dtag-miss">MISSING: Health score</span>
+        <span class="dtag dtag-miss">MISSING: Churn / NRR</span>
+      </div>
+    </div>
+
+    <!-- 9. EXPANSION -->
+    <div class="phase-card">
+      <div class="card-top">
+        <span class="phase-name green">9 &middot; Expansion</span>
+        <span class="health-tag green">Healthy</span>
+      </div>
+      <h4>Upsell &amp;<br>Cross-Sell</h4>
+      <div class="m-row"><span class="m-label">Expansion ARR YTD</span><span class="m-val green">$751K</span></div>
+      <div class="m-row"><span class="m-label">Expansion target</span><span class="m-val">$1.70M</span></div>
+      <div class="m-row"><span class="m-label">Attainment</span><span class="m-val green">44.2%</span></div>
+      <div class="m-row"><span class="m-label">Expansion win rate</span><span class="m-val green">95.0%</span></div>
+      <div class="m-row"><span class="m-label">Expansion deals</span><span class="m-val">61 closed</span></div>
+      <div class="m-row"><span class="m-label">Top: McDonald's</span><span class="m-val green">3,053 locs</span></div>
+      <div class="data-section">
+        <div class="ds-title green">Data Sources</div>
+        <span class="dtag dtag-sf">SF: Type = 'Expansion'</span>
+        <span class="dtag dtag-rev">Rev: Expansion by AE</span>
+        <span class="dtag dtag-rev">Rev: Top Brands</span>
+        <span class="dtag dtag-sst">SST: Location whitespace</span>
+      </div>
+    </div>
+
+    <!-- 10. ADVOCACY -->
+    <div class="phase-card">
+      <div class="card-top">
+        <span class="phase-name green">10 &middot; Advocacy</span>
+        <span class="health-tag red">At Risk</span>
+      </div>
+      <h4>Referral &amp;<br>Network Growth</h4>
+      <div class="m-row"><span class="m-label">Referral opps YTD</span><span class="m-val red">5</span></div>
+      <div class="m-row"><span class="m-label">Referral won ACV</span><span class="m-val red">$39K</span></div>
+      <div class="m-row"><span class="m-label">Referral win rate</span><span class="m-val green">66.7%</span></div>
+      <div class="m-row"><span class="m-label">Partner opps</span><span class="m-val red">2</span></div>
+      <div class="m-row"><span class="m-label">Ext. referral opps</span><span class="m-val red">2</span></div>
+      <div class="m-row"><span class="m-label">Referral program</span><span class="m-val red">None</span></div>
+      <div class="data-section">
+        <div class="ds-title green">Data Sources</div>
+        <span class="dtag dtag-sf">SF: Lead_Source = Referral</span>
+        <span class="dtag dtag-sf">SF: Lead_Source = Partner</span>
+        <span class="dtag dtag-rev">Rev: By Lead Source</span>
+        <span class="dtag dtag-miss">MISSING: NPS / CSAT</span>
+        <span class="dtag dtag-miss">MISSING: Referral tool</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Post-Sales supporting tables -->
+  <div class="section-gap-sm"></div>
+  <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+    <!-- Product Attach -->
+    <div class="phase-card">
+      <div class="card-top">
+        <span class="phase-name green">Adoption &middot; Product Mix</span>
+        <span class="health-tag green">Strong</span>
+      </div>
+      <h4>Product Attach on 179 Closed-Won Deals</h4>
+      <table style="width:100%; font-size:12px; border-collapse:collapse; margin-top:8px;">
+        <thead><tr style="border-bottom:1px solid var(--border);">
+          <th style="text-align:left;padding:6px 0;color:var(--text-dim);font-size:10px;font-weight:600;">PRODUCT</th>
+          <th style="text-align:right;padding:6px 4px;color:var(--text-dim);font-size:10px;">DEALS</th>
+          <th style="text-align:right;padding:6px 4px;color:var(--text-dim);font-size:10px;">ATTACH %</th>
+          <th style="text-align:left;padding:6px 12px;color:var(--text-dim);font-size:10px;">ROLE</th>
+        </tr></thead>
+        <tbody>
+          <tr style="border-bottom:1px solid #21262d44;"><td style="padding:5px 0;">Recover</td><td style="text-align:right;padding:5px 4px;">126</td><td style="text-align:right;padding:5px 4px;color:var(--green);font-weight:700;">70.4%</td><td style="padding:5px 12px;color:var(--text-dim);">Core — land product</td></tr>
+          <tr style="border-bottom:1px solid #21262d44;"><td style="padding:5px 0;">Guard</td><td style="text-align:right;padding:5px 4px;">109</td><td style="text-align:right;padding:5px 4px;color:var(--green);font-weight:700;">60.9%</td><td style="padding:5px 12px;color:var(--text-dim);">Core — land product</td></tr>
+          <tr style="border-bottom:1px solid #21262d44;"><td style="padding:5px 0;">Balance</td><td style="text-align:right;padding:5px 4px;">82</td><td style="text-align:right;padding:5px 4px;font-weight:600;">45.8%</td><td style="padding:5px 12px;color:var(--text-dim);">Expand</td></tr>
+          <tr style="border-bottom:1px solid #21262d44;"><td style="padding:5px 0;">Base / Insights</td><td style="text-align:right;padding:5px 4px;">80</td><td style="text-align:right;padding:5px 4px;font-weight:600;">44.8%</td><td style="padding:5px 12px;color:var(--text-dim);">Foundation</td></tr>
+          <tr style="border-bottom:1px solid #21262d44;"><td style="padding:5px 0;">TruROI+</td><td style="text-align:right;padding:5px 4px;">65</td><td style="text-align:right;padding:5px 4px;font-weight:600;">36.3%</td><td style="padding:5px 12px;color:var(--text-dim);">Upsell</td></tr>
+          <tr style="border-bottom:1px solid #21262d44;"><td style="padding:5px 0;">Re-engage</td><td style="text-align:right;padding:5px 4px;">62</td><td style="text-align:right;padding:5px 4px;font-weight:600;">34.6%</td><td style="padding:5px 12px;color:var(--text-dim);">Upsell</td></tr>
+          <tr style="border-bottom:1px solid #21262d44;"><td style="padding:5px 0;">TruROI</td><td style="text-align:right;padding:5px 4px;">32</td><td style="text-align:right;padding:5px 4px;color:var(--text-dim);">17.9%</td><td style="padding:5px 12px;color:var(--text-dim);">Upsell</td></tr>
+          <tr style="border-bottom:1px solid #21262d44;"><td style="padding:5px 0;">White Glove</td><td style="text-align:right;padding:5px 4px;">27</td><td style="text-align:right;padding:5px 4px;color:var(--text-dim);">15.1%</td><td style="padding:5px 12px;color:var(--text-dim);">Premium tier</td></tr>
+          <tr><td style="padding:5px 0;">Compass</td><td style="text-align:right;padding:5px 4px;">0</td><td style="text-align:right;padding:5px 4px;color:var(--red);font-weight:700;">0.0%</td><td style="padding:5px 12px;color:var(--red);">Not selling</td></tr>
+        </tbody>
+      </table>
+      <div style="margin-top:10px;font-size:11px;color:var(--text-dim);">583 total product attachments across 179 deals = 3.3 avg products per deal</div>
+    </div>
+
+    <!-- Top Brands -->
+    <div class="phase-card">
+      <div class="card-top">
+        <span class="phase-name green">Expansion &middot; Top Accounts</span>
+        <span class="health-tag green">Opportunity</span>
+      </div>
+      <h4>Largest Accounts by Closed Won Revenue</h4>
+      <table style="width:100%; font-size:12px; border-collapse:collapse; margin-top:8px;">
+        <thead><tr style="border-bottom:1px solid var(--border);">
+          <th style="text-align:left;padding:6px 0;color:var(--text-dim);font-size:10px;font-weight:600;">BRAND</th>
+          <th style="text-align:right;padding:6px 4px;color:var(--text-dim);font-size:10px;">WON</th>
+          <th style="text-align:right;padding:6px 4px;color:var(--text-dim);font-size:10px;">PIPE</th>
+          <th style="text-align:right;padding:6px 4px;color:var(--text-dim);font-size:10px;">LOCS</th>
+          <th style="text-align:right;padding:6px 4px;color:var(--text-dim);font-size:10px;">$/LOC</th>
+        </tr></thead>
+        <tbody>
+          <tr style="border-bottom:1px solid #21262d44;"><td style="padding:5px 0;font-weight:600;">McDonald's</td><td style="text-align:right;padding:5px 4px;color:var(--green);font-weight:700;">$678K</td><td style="text-align:right;padding:5px 4px;">$1.58M</td><td style="text-align:right;padding:5px 4px;">3,053</td><td style="text-align:right;padding:5px 4px;color:var(--red);">$222</td></tr>
+          <tr style="border-bottom:1px solid #21262d44;"><td style="padding:5px 0;font-weight:600;">Nick The Greek</td><td style="text-align:right;padding:5px 4px;color:var(--green);font-weight:700;">$171K</td><td style="text-align:right;padding:5px 4px;">$0</td><td style="text-align:right;padding:5px 4px;">118</td><td style="text-align:right;padding:5px 4px;color:var(--green);">$1,449</td></tr>
+          <tr style="border-bottom:1px solid #21262d44;"><td style="padding:5px 0;font-weight:600;">Jersey Mike's</td><td style="text-align:right;padding:5px 4px;color:var(--green);font-weight:700;">$159K</td><td style="text-align:right;padding:5px 4px;">$336K</td><td style="text-align:right;padding:5px 4px;">1,253</td><td style="text-align:right;padding:5px 4px;color:var(--red);">$127</td></tr>
+          <tr style="border-bottom:1px solid #21262d44;"><td style="padding:5px 0;font-weight:600;">Snooze A.M.</td><td style="text-align:right;padding:5px 4px;color:var(--green);font-weight:700;">$126K</td><td style="text-align:right;padding:5px 4px;">$0</td><td style="text-align:right;padding:5px 4px;">70</td><td style="text-align:right;padding:5px 4px;color:var(--green);">$1,800</td></tr>
+          <tr style="border-bottom:1px solid #21262d44;"><td style="padding:5px 0;font-weight:600;">Sweetgreen</td><td style="text-align:right;padding:5px 4px;color:var(--green);font-weight:700;">$105K</td><td style="text-align:right;padding:5px 4px;">$0</td><td style="text-align:right;padding:5px 4px;">281</td><td style="text-align:right;padding:5px 4px;color:var(--yellow);">$374</td></tr>
+          <tr style="border-bottom:1px solid #21262d44;"><td style="padding:5px 0;font-weight:600;">Piada</td><td style="text-align:right;padding:5px 4px;color:var(--green);font-weight:700;">$74K</td><td style="text-align:right;padding:5px 4px;">$0</td><td style="text-align:right;padding:5px 4px;">62</td><td style="text-align:right;padding:5px 4px;color:var(--green);">$1,194</td></tr>
+          <tr><td style="padding:5px 0;font-weight:600;">Qdoba</td><td style="text-align:right;padding:5px 4px;color:var(--green);font-weight:700;">$65K</td><td style="text-align:right;padding:5px 4px;">$155K</td><td style="text-align:right;padding:5px 4px;">1,067</td><td style="text-align:right;padding:5px 4px;color:var(--red);">$61</td></tr>
+        </tbody>
+      </table>
+      <div style="margin-top:10px;font-size:11px;color:var(--text-dim);">$/Loc = Won ACV / Locations &middot; <span style="color:var(--red);">red</span> = below $200 &middot; <span style="color:var(--green);">green</span> = above $1K</div>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <!-- ============================================================
+       DIAGNOSTIC QUESTIONS
+       ============================================================ -->
+  <div class="section-header">
+    <span class="badge badge-data">Diagnostics</span>
+    <h2>Key Questions by Funnel Phase</h2>
+    <span class="section-sub">16 questions mapped to data sources</span>
+  </div>
+
+  <div class="q-grid">
+    <div class="q-card"><div class="q-num blue">1</div><div class="q-body"><div class="q-phase-tag blue">New - Meeting Set</div><div class="q-text">39.3% of meetings set result in no-shows (218 of 555). Is the root cause lead quality, time gap between booking and meeting, or lack of confirmation sequences?</div><div class="q-source"><span class="dtag dtag-sf">SF: Stage_History timestamps</span> <span class="dtag dtag-rev">Rev: No-Show Rate</span></div></div></div>
+
+    <div class="q-card"><div class="q-num blue">2</div><div class="q-body"><div class="q-phase-tag blue">New - Meeting Set</div><div class="q-text">AE self-sourced deals win at 51.3% vs SDR-sourced at 21.5%. Should MM/Ent AEs allocate more time to outbound prospecting?</div><div class="q-source"><span class="dtag dtag-rev">Rev: By Lead Source</span> <span class="dtag dtag-sf">SF: Lead_Source x Owner</span></div></div></div>
+
+    <div class="q-card"><div class="q-num blue">3</div><div class="q-body"><div class="q-phase-tag blue">Demo</div><div class="q-text">$18.12M in ACV sits at the Demo stage (359 opps, 24.5% of all). What percentage are actively progressing vs stalled? What is the median days-in-stage before an opp advances or dies?</div><div class="q-source"><span class="dtag dtag-sf">SF: Days_In_Stage where Stage='Demo'</span> <span class="dtag dtag-rev">Rev: Pipeline Aging</span></div></div></div>
+
+    <div class="q-card"><div class="q-num blue">4</div><div class="q-body"><div class="q-phase-tag blue">Pilot / Business Case</div><div class="q-text">Only 4 opps (0.3%) are in Pilot and 25 (1.7%) in Business Case. Is Pilot being skipped, or are deals dying before they get there? Does SMB even need a Pilot stage?</div><div class="q-source"><span class="dtag dtag-sf">SF: Stage_History (Demo transitions)</span> <span class="dtag dtag-rev">Rev: Stage Distribution</span></div></div></div>
+
+    <div class="q-card"><div class="q-num blue">5</div><div class="q-body"><div class="q-phase-tag blue">Pilot / Business Case</div><div class="q-text">43.6% of pipeline ACV ($11.23M) is over 90 days old. How much should be reclassified as dead to get a true pipeline coverage number?</div><div class="q-source"><span class="dtag dtag-sf">SF: Created_Date, Last_Activity_Date</span> <span class="dtag dtag-rev">Rev: Pipeline Aging</span></div></div></div>
+
+    <div class="q-card"><div class="q-num blue">6</div><div class="q-body"><div class="q-phase-tag blue">Proposal</div><div class="q-text">Pipeline coverage is 1.69x against remaining NB target. After removing 90+ day stale deals, is real coverage below 1x?</div><div class="q-source"><span class="dtag dtag-rev">Rev: RevOps (Pipe Coverage)</span> <span class="dtag dtag-sf">SF: Opp where Days_Open &lt; 90</span></div></div></div>
+
+    <div class="q-card"><div class="q-num blue">7</div><div class="q-body"><div class="q-phase-tag blue">Closed Won</div><div class="q-text">Blended ADS is $14K vs $25K target. Is this purely a segment mix issue (too much SMB volume) or are individual deal sizes also compressing?</div><div class="q-source"><span class="dtag dtag-rev">Rev: Unit Economics</span> <span class="dtag dtag-sf">SF: Amount x Segment</span></div></div></div>
+
+    <div class="q-card"><div class="q-num blue">8</div><div class="q-body"><div class="q-phase-tag blue">Closed Won</div><div class="q-text">Zero Enterprise deals closed in Q2, and SMB attainment is at 13.7%. Is this a pipeline generation failure or a conversion failure at later stages?</div><div class="q-source"><span class="dtag dtag-rev">Rev: Q2 Funnel</span> <span class="dtag dtag-sf">SF: Segment='Ent', open opps</span></div></div></div>
+
+    <div class="q-card" style="border-left:3px solid var(--green);"><div class="q-num green">9</div><div class="q-body"><div class="q-phase-tag green">Onboarding</div><div class="q-text">What is the average elapsed time from Contract Signed to Access (80% stores live)? Does the self-serve portal measurably reduce this vs white-glove?</div><div class="q-source"><span class="dtag dtag-sf">SF: Stage_History timestamps</span> <span class="dtag dtag-sst">SST: Activation dates</span></div></div></div>
+
+    <div class="q-card" style="border-left:3px solid var(--green);"><div class="q-num green">10</div><div class="q-body"><div class="q-phase-tag green">Onboarding</div><div class="q-text">Of 179 closed-won deals, how many are fully onboarded and billing? Is there a backlog of signed-but-not-live accounts creating churn risk?</div><div class="q-source"><span class="dtag dtag-zen">Zenskar: Billing start dates</span> <span class="dtag dtag-sst">SST: % locs active</span></div></div></div>
+
+    <div class="q-card" style="border-left:3px solid var(--green);"><div class="q-num green">11</div><div class="q-body"><div class="q-phase-tag green">Adoption</div><div class="q-text">Compass has 0% attach rate across all 179 deals. Is this a product readiness issue, a sales enablement gap, or is it not being positioned in proposals?</div><div class="q-source"><span class="dtag dtag-rev">Rev: Product Mix</span> <span class="dtag dtag-sf">SF: Opportunity.Products</span></div></div></div>
+
+    <div class="q-card" style="border-left:3px solid var(--green);"><div class="q-num green">12</div><div class="q-body"><div class="q-phase-tag green">Value Delivery</div><div class="q-text">Enterprise ARPL is $374 vs $1K target. Are large chains receiving volume discounts that undercut unit economics, or is the product mix thinner on Ent deals?</div><div class="q-source"><span class="dtag dtag-rev">Rev: Unit Economics</span> <span class="dtag dtag-zen">Zenskar: Contract line items</span></div></div></div>
+
+    <div class="q-card" style="border-left:3px solid var(--green);"><div class="q-num green">13</div><div class="q-body"><div class="q-phase-tag green">Expansion</div><div class="q-text">Expansion is at 44.2% attainment with 61 deals closed and 95.0% win rate. What triggers expansion: time elapsed, usage thresholds, or proactive CS outreach?</div><div class="q-source"><span class="dtag dtag-sf">SF: Expansion opp create vs original close</span> <span class="dtag dtag-rev">Rev: Expansion Detail</span></div></div></div>
+
+    <div class="q-card" style="border-left:3px solid var(--green);"><div class="q-num green">14</div><div class="q-body"><div class="q-phase-tag green">Expansion</div><div class="q-text">McDonald's generates $678K across 3,053 locations ($222/loc). Can ARPL be raised through additional product attach, or is franchise-level pricing fixed?</div><div class="q-source"><span class="dtag dtag-rev">Rev: Top Brands</span> <span class="dtag dtag-zen">Zenskar: McDonald's line items</span></div></div></div>
+
+    <div class="q-card" style="border-left:3px solid var(--green);"><div class="q-num green">15</div><div class="q-body"><div class="q-phase-tag green">Advocacy</div><div class="q-text">Only 5 customer referral opps despite 95.0% expansion win rate (high satisfaction signal). Is anyone systematically asking satisfied customers for introductions?</div><div class="q-source"><span class="dtag dtag-sf">SF: Lead_Source = 'Customer Referral'</span> <span class="dtag dtag-miss">MISSING: NPS / CSAT</span></div></div></div>
+
+    <div class="q-card" style="border-left:3px solid var(--green);"><div class="q-num green">16</div><div class="q-body"><div class="q-phase-tag green">Advocacy</div><div class="q-text">Restaurant brands operate in tight networks. Could a structured brand-to-brand referral program become a high-conversion, low-CAC acquisition channel?</div><div class="q-source"><span class="dtag dtag-sf">SF: Account relationships</span> <span class="dtag dtag-miss">MISSING: Referral system</span></div></div></div>
+  </div>
+
+  <div class="divider"></div>
+
+  <!-- ============================================================
+       DATA MAPPING TABLE
+       ============================================================ -->
+  <div class="section-header">
+    <span class="badge badge-data">Data Map</span>
+    <h2>Phase-to-Data Source Mapping</h2>
+    <span class="section-sub">Every phase &rarr; source system &rarr; dashboard view &rarr; fields &rarr; gaps</span>
+  </div>
+
+  <table class="map-table">
+    <thead><tr>
+      <th style="width:13%">Phase</th>
+      <th style="width:12%">Source</th>
+      <th style="width:14%">Rev Dashboard</th>
+      <th style="width:28%">Key Fields</th>
+      <th style="width:18%">Answers</th>
+      <th style="width:15%">Gap</th>
+    </tr></thead>
+    <tbody>
+      <tr class="group-pre"><td class="col-phase" rowspan="3">1. New -<br>Meeting Set</td><td><span class="dtag dtag-sf" style="margin:0">Salesforce</span></td><td>Top of Funnel</td><td class="col-field">Opportunity.Lead_Source, Created_By, Created_Date</td><td>Channel volume, SDR attribution</td><td>—</td></tr>
+      <tr class="group-pre"><td><span class="dtag dtag-rev" style="margin:0">Rev Dash</span></td><td>SDR Performance</td><td class="col-field">Monthly Opps by SDR, Pipeline Gen, Won Attributed</td><td>Individual SDR quality</td><td>—</td></tr>
+      <tr class="group-pre"><td><span class="dtag dtag-rev" style="margin:0">Rev Config</span></td><td>Data Settings</td><td class="col-field">sdr_roster (name, role, segment, status)</td><td>Headcount, ramp status</td><td>—</td></tr>
+
+      <tr class="group-pre"><td class="col-phase" rowspan="2">2. Demo</td><td><span class="dtag dtag-sf" style="margin:0">Salesforce</span></td><td>Pipeline by Stage</td><td class="col-field">Stage='Demo'|'Sent', OpportunityHistory transitions</td><td>Stuck pipe, conversion rates</td><td class="col-gap">Days-in-stage</td></tr>
+      <tr class="group-pre"><td><span class="dtag dtag-rev" style="margin:0">Rev Dash</span></td><td>Stage Distribution</td><td class="col-field">Count, % of Total, distribution bars per stage</td><td>Funnel shape health</td><td>—</td></tr>
+
+      <tr class="group-pre"><td class="col-phase" rowspan="2">3. Pilot /<br>Biz Case</td><td><span class="dtag dtag-sf" style="margin:0">Salesforce</span></td><td>Pipeline by Stage</td><td class="col-field">Stage='Pilot'|'Business Case', Days_In_Stage</td><td>Mid-funnel health</td><td class="col-gap">Win/loss reasons</td></tr>
+      <tr class="group-pre"><td><span class="dtag dtag-rev" style="margin:0">Rev Dash</span></td><td>Pipeline Aging</td><td class="col-field">Aging buckets (0-30, 31-60, 61-90, 90+d)</td><td>Stale pipe identification</td><td>—</td></tr>
+
+      <tr class="group-pre"><td class="col-phase" rowspan="2">4. Proposal</td><td><span class="dtag dtag-sf" style="margin:0">Salesforce</span></td><td>Pipeline by Stage</td><td class="col-field">Stage='Proposal'|'Contract Signed', Amount</td><td>Late-stage commit</td><td>—</td></tr>
+      <tr class="group-pre"><td><span class="dtag dtag-rev" style="margin:0">Rev Dash</span></td><td>Forecast Category</td><td class="col-field">Pipeline/Omitted/Closed/Commit, ACV per cat</td><td>Forecast confidence</td><td>—</td></tr>
+
+      <tr class="group-pre"><td class="col-phase" rowspan="3">5. Closed Won</td><td><span class="dtag dtag-sf" style="margin:0">Salesforce</span></td><td>RevOps Overview</td><td class="col-field">Stage='Closed Won'|'Closed Lost'|'Disqualified'</td><td>Revenue, win rate, loss volume</td><td>—</td></tr>
+      <tr class="group-pre"><td><span class="dtag dtag-rev" style="margin:0">Rev Dash</span></td><td>AE Scorecard</td><td class="col-field">Quota, QTD, YTD%, Pipeline, Coverage, Won#</td><td>AE productivity</td><td>—</td></tr>
+      <tr class="group-pre"><td><span class="dtag dtag-zen" style="margin:0">Zenskar</span></td><td>Billing</td><td class="col-field">Contract activation, Stripe payment linkage</td><td>Revenue realization</td><td>—</td></tr>
+
+      <tr class="group-post"><td class="col-phase" rowspan="3">6. Onboarding</td><td><span class="dtag dtag-sf" style="margin:0">Salesforce</span></td><td>—</td><td class="col-field">Stage='Contract Signed' &rarr; 'Access' timestamps</td><td>Post-sale velocity</td><td class="col-gap">Time-to-access</td></tr>
+      <tr class="group-post"><td><span class="dtag dtag-sst" style="margin:0">SST / Loop</span></td><td>—</td><td class="col-field">Location.activation_date, platform_status</td><td>Go-live progress</td><td>—</td></tr>
+      <tr class="group-post"><td><span class="dtag dtag-sst" style="margin:0">Portal</span></td><td>—</td><td class="col-field">Onboarding step completion, drop-off</td><td>Self-serve effectiveness</td><td class="col-gap">Portal analytics</td></tr>
+
+      <tr class="group-post"><td class="col-phase" rowspan="2">7. Adoption</td><td><span class="dtag dtag-sf" style="margin:0">Salesforce</span></td><td>Product Mix</td><td class="col-field">Opportunity.Products (multi-select), attach rates</td><td>Product penetration</td><td>—</td></tr>
+      <tr class="group-post"><td><span class="dtag dtag-sst" style="margin:0">SST / Loop</span></td><td>—</td><td class="col-field">Product activation per location, feature usage</td><td>Actual vs sold</td><td class="col-gap">Usage telemetry</td></tr>
+
+      <tr class="group-post"><td class="col-phase" rowspan="2">8. Value<br>Delivery</td><td><span class="dtag dtag-rev" style="margin:0">Rev Dash</span></td><td>Unit Economics</td><td class="col-field">ARPL, ADS, LPD (target vs current by segment)</td><td>Pricing realization</td><td class="col-gap">Health score, NRR</td></tr>
+      <tr class="group-post"><td><span class="dtag dtag-zen" style="margin:0">Zenskar</span></td><td>Billing</td><td class="col-field">Line items, SKU billing, MRR per product</td><td>Revenue per product</td><td class="col-gap">Churn tracking</td></tr>
+
+      <tr class="group-post"><td class="col-phase" rowspan="2">9. Expansion</td><td><span class="dtag dtag-sf" style="margin:0">Salesforce</span></td><td>AE &rarr; Expansion</td><td class="col-field">Type='Expansion', Parent Account, Products</td><td>Expansion triggers</td><td>—</td></tr>
+      <tr class="group-post"><td><span class="dtag dtag-rev" style="margin:0">Rev Dash</span></td><td>Top Brands</td><td class="col-field">Won, Pipe, Locs per brand</td><td>Account whitespace</td><td class="col-gap">TAM per account</td></tr>
+
+      <tr class="group-post"><td class="col-phase" rowspan="2">10. Advocacy</td><td><span class="dtag dtag-sf" style="margin:0">Salesforce</span></td><td>By Lead Source</td><td class="col-field">Lead_Source IN (Referral, Partner, Ext Referral)</td><td>Referral volume</td><td class="col-gap">NPS / CSAT</td></tr>
+      <tr class="group-post"><td colspan="3" class="col-gap" style="font-style:italic;">No referral tracking system, no case study pipeline, no health score</td><td>Advocacy readiness</td><td class="col-gap">Referral program</td></tr>
+    </tbody>
+  </table>
+
+</div>
+
+<div class="footer">
+  Loop AI Revenue Architecture &middot; FY2026 &middot; Generated 2026-05-06
+</div>
+
+</body>
+</html>
